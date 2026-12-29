@@ -1,8 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Calendar, MapPin, Play, Trophy } from "lucide-react";
+import { ArrowRight, Calendar, MapPin, Play, Trophy } from "lucide-react";
 import { CinematicHero } from "@/components/home/cinematic-hero";
+import { InteractiveImagePanels } from "@/components/home/interactive-image-panels";
 import { EventCountdown } from "@/components/home/event-countdown";
+import { PerspectiveDriverCarousel } from "@/components/drivers/perspective-driver-carousel";
+import { NewsImageRevealList } from "@/components/news/news-image-reveal-list";
 import { ScrollReveal } from "@/components/animations/scroll-reveal";
+import { ImageReveal } from "@/components/animations/image-reveal";
+import { RacingStripe } from "@/components/animations/racing-stripe";
+import { StaggerText } from "@/components/animations/stagger-text";
+import { CornerButton } from "@/components/vengeance/corner-button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { LinkButton } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,33 +23,28 @@ import {
   getPublishedMedia,
   getPublishedResults,
 } from "@/lib/data/repository";
-import { formatDateRange, formatEventDate } from "@/lib/utils/dates";
+import { formatDateRange } from "@/lib/utils/dates";
 import { getMediaUrl } from "@/lib/utils/slug";
-import { ARTICLE_CATEGORIES, getSiteUrl } from "@/config/site";
+import { getSiteUrl } from "@/config/site";
 
 export const dynamic = "force-dynamic";
-
-function getArticleCategoryLabel(value: string): string {
-  return ARTICLE_CATEGORIES.find((c) => c.value === value)?.label ?? value;
-}
 
 export default async function HomePage() {
   const [contact, about, driversRes, nextEvent, resultsRes, mediaRes, articlesRes] =
     await Promise.all([
       getContactSettings(),
       getAboutContent(),
-      getPublishedDrivers({ featuredOnly: true, page: 1, pageSize: 4 }),
+      getPublishedDrivers({ page: 1, pageSize: 6 }),
       getNextUpcomingEvent(),
       getPublishedResults({ page: 1, pageSize: 5 }),
       getPublishedMedia({ featuredOnly: true, page: 1, pageSize: 6 }),
-      getPublishedArticles({ page: 1, pageSize: 3 }),
+      getPublishedArticles({ page: 1, pageSize: 4 }),
     ]);
 
   const featuredDrivers = driversRes.items;
   const latestResults = resultsRes.items;
   const featuredMedia = mediaRes.items;
   const latestArticles = articlesRes.items;
-
   const siteUrl = getSiteUrl();
 
   return (
@@ -58,25 +60,34 @@ export default async function HomePage() {
           telephone: contact.phone,
         }}
       />
-      {/* 1. Cinematic 3D Hero */}
+
+      {/* 1. Cinematic 3D / Cinema Reel Hero */}
       <CinematicHero
         organizationName={contact.organization_name}
         tagline={contact.tagline}
       />
 
-      {/* 2. Organization Introduction (Editorial Asymmetry) */}
-      <section className="border-t border-[#262626] bg-[#080808] py-20 sm:py-28">
+      {/* Diagonal motorsport divider */}
+      <RacingStripe />
+
+      {/* 2. F1-Inspired Interactive Image Panels */}
+      <InteractiveImagePanels />
+
+      {/* 3. Organization Introduction (Editorial Asymmetry + Image Reveal Mask) */}
+      <section className="border-t border-[#262626] bg-[#121212] py-20 sm:py-28">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
-          <ScrollReveal className="grid items-center gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-6">
+          <div className="grid items-center gap-12 lg:grid-cols-12">
+            <ScrollReveal className="lg:col-span-6">
               <div className="mb-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em]">
-                <span className="tabular-nums text-[#E10600]">01</span>
+                <span className="tabular-nums text-[#E10600]">02</span>
                 <span className="h-px w-8 bg-[#E10600]" aria-hidden="true" />
                 <span className="text-[#A1A1AA]">The Organisation</span>
               </div>
-              <h2 className="font-display text-[clamp(2.5rem,5.5vw,4.75rem)] font-extrabold uppercase leading-[0.9] tracking-tight text-[#F5F5F5]">
-                {about.headline}
-              </h2>
+              <StaggerText
+                as="h2"
+                text={about.headline}
+                className="font-display text-[clamp(2.5rem,5.5vw,4.75rem)] font-extrabold uppercase leading-[0.9] tracking-tight text-[#F5F5F5]"
+              />
               <p className="mt-6 text-base leading-relaxed text-[#A1A1AA] sm:text-lg">
                 {about.intro}
               </p>
@@ -84,19 +95,19 @@ export default async function HomePage() {
                 {about.philosophy}
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
-                <LinkButton href="/about" variant="outline">
+                <CornerButton href="/about" variant="outline">
                   Our Story & Leadership
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </LinkButton>
+                </CornerButton>
               </div>
-            </div>
+            </ScrollReveal>
 
             <div className="relative lg:col-span-6">
-              <div className="relative overflow-hidden border border-[#262626] bg-[#121212]">
+              <ImageReveal direction="right" className="relative border border-[#262626] bg-[#080808]">
                 <img
                   src="/images/about-garage.jpg"
                   alt="Engineering garage preparing matte black carbon race car on setup pads"
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 hover:scale-105"
+                  loading="lazy"
                 />
                 <div className="absolute right-0 bottom-0 left-0 bg-gradient-to-t from-[#080808]/95 via-[#080808]/40 to-transparent p-6">
                   <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#E10600]">
@@ -106,20 +117,20 @@ export default async function HomePage() {
                     Precision Built Before Green Flag
                   </p>
                 </div>
-              </div>
+              </ImageReveal>
             </div>
-          </ScrollReveal>
+          </div>
         </div>
       </section>
 
-      {/* 3. Next Upcoming Event & Live Countdown */}
-      <section className="border-y border-[#262626] bg-[#121212] py-20 sm:py-24">
+      {/* 4. Next Upcoming Event & Live Countdown */}
+      <section className="border-y border-[#262626] bg-[#080808] py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <ScrollReveal>
             <div className="grid items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <div className="mb-3 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em]">
-                  <span className="tabular-nums text-[#E10600]">02</span>
+                  <span className="tabular-nums text-[#E10600]">03</span>
                   <span className="h-px w-8 bg-[#E10600]" aria-hidden="true" />
                   <span className="text-[#A1A1AA]">Next Published Event</span>
                 </div>
@@ -148,10 +159,9 @@ export default async function HomePage() {
                       </span>
                     </div>
                     <div className="mt-8 flex flex-wrap gap-4">
-                      <LinkButton href={`/calendar/${nextEvent.slug}`}>
+                      <CornerButton href={`/calendar/${nextEvent.slug}`}>
                         Event Briefing
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </LinkButton>
+                      </CornerButton>
                       <LinkButton href="/calendar" variant="outline">
                         Full Calendar
                       </LinkButton>
@@ -166,18 +176,13 @@ export default async function HomePage() {
                       No upcoming published events are currently listed. Check the calendar for
                       completed rounds and archived training camps.
                     </p>
-                    <div className="mt-6">
-                      <LinkButton href="/calendar" variant="outline">
-                        View Past Events
-                      </LinkButton>
-                    </div>
                   </>
                 )}
               </div>
 
               <div className="lg:col-span-5">
                 {nextEvent ? (
-                  <div className="border border-[#262626] bg-[#080808] p-5 sm:p-6">
+                  <div className="border border-[#262626] bg-[#121212] p-5 sm:p-6">
                     <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.24em] text-[#A1A1AA]">
                       Lights Out Countdown · IST (Asia/Kolkata)
                     </p>
@@ -190,70 +195,27 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. Featured Drivers */}
-      <section className="bg-[#080808] py-20 sm:py-28">
+      {/* 5. Featured Drivers — Interactive Perspective Carousel */}
+      <section className="overflow-x-clip bg-[#121212] py-20 sm:py-28">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <SectionHeading
-            index="03"
+            index="04"
             eyebrow="Driver Roster"
             title="Meet The Grid"
-            description="Fictional demonstration profiles showcasing how the CMS powers driver cards, statistics and individual career pages."
+            description="Interactive 3D perspective carousel powered by published CMS profiles. Use arrows or click a card to explore stats."
             actionHref="/drivers"
             actionLabel="All Drivers"
           />
 
-          <ScrollReveal
-            stagger={0.08}
-            className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {featuredDrivers.map((driver) => (
-              <Link
-                key={driver.id}
-                href={`/drivers/${driver.slug}`}
-                className="group relative flex flex-col overflow-hidden border border-[#262626] bg-[#121212] transition-colors hover:border-[#E10600]"
-              >
-                <div className="relative aspect-[3/4] overflow-hidden bg-[#161618]">
-                  <img
-                    src={getMediaUrl(driver.photo_path)}
-                    alt={`${driver.name} — ${driver.category}`}
-                    className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/20 to-transparent" />
-                  {driver.stats.car_number ? (
-                    <span className="absolute top-4 right-4 font-display text-5xl font-extrabold leading-none tabular-nums text-white/20 transition-colors group-hover:text-[#E10600]">
-                      {driver.stats.car_number}
-                    </span>
-                  ) : null}
-                  <div className="absolute right-0 bottom-0 left-0 p-5">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#E10600]">
-                      {driver.category}
-                    </p>
-                    <h3 className="mt-1 font-display text-3xl font-extrabold uppercase leading-none text-[#F5F5F5]">
-                      {driver.name}
-                    </h3>
-                    <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-[#A1A1AA]">
-                      <span className="tabular-nums">
-                        {driver.stats.wins ?? 0} Wins · {driver.stats.podiums ?? 0} Podiums
-                      </span>
-                      <ArrowUpRight
-                        className="h-4 w-4 text-[#F5F5F5] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#E10600]"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </ScrollReveal>
+          <PerspectiveDriverCarousel drivers={featuredDrivers} />
         </div>
       </section>
 
-      {/* 5. Latest Published Race Results */}
-      <section className="border-t border-[#262626] bg-[#121212] py-20 sm:py-28">
+      {/* 6. Latest Published Race Results */}
+      <section className="border-t border-[#262626] bg-[#080808] py-20 sm:py-28">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <SectionHeading
-            index="04"
+            index="05"
             eyebrow="Classification"
             title="Latest Results"
             description="Verified sample classifications linked directly to published events. Draft or unpublished parent events never appear publicly."
@@ -261,10 +223,10 @@ export default async function HomePage() {
             actionLabel="Full Results Archive"
           />
 
-          <ScrollReveal className="mt-10 overflow-x-auto border border-[#262626] bg-[#080808]">
+          <ScrollReveal className="mt-10 overflow-x-auto border border-[#262626] bg-[#121212]">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#262626] text-[10px] font-bold uppercase tracking-[0.22em] text-[#A1A1AA]">
+                <tr className="border-b border-[#262626] bg-[#080808] text-[10px] font-bold uppercase tracking-[0.22em] text-[#A1A1AA]">
                   <th className="px-5 py-4">Pos</th>
                   <th className="px-5 py-4">Driver</th>
                   <th className="px-5 py-4">Team</th>
@@ -276,10 +238,7 @@ export default async function HomePage() {
               </thead>
               <tbody className="divide-y divide-[#1C1C20]">
                 {latestResults.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="transition-colors hover:bg-[#141418]"
-                  >
+                  <tr key={row.id} className="transition-colors hover:bg-[#19191D]">
                     <td className="px-5 py-4">
                       {row.position ? (
                         <span
@@ -340,26 +299,23 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 6. Featured Media Strip */}
-      <section className="border-t border-[#262626] bg-[#080808] py-20 sm:py-28">
+      {/* 7. Featured Media Strip */}
+      <section className="border-t border-[#262626] bg-[#121212] py-20 sm:py-28">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <SectionHeading
-            index="05"
+            index="06"
             eyebrow="Media Vault"
             title="Trackside Frames"
             actionHref="/media"
             actionLabel="Open Full Gallery"
           />
 
-          <ScrollReveal
-            stagger={0.07}
-            className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-          >
+          <ScrollReveal stagger={0.07} className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featuredMedia.map((item, idx) => (
               <Link
                 key={item.id}
                 href="/media"
-                className={`group relative overflow-hidden border border-[#262626] bg-[#121212] ${
+                className={`group relative overflow-hidden border border-[#262626] bg-[#080808] ${
                   idx === 0 ? "sm:col-span-2 lg:col-span-2" : ""
                 }`}
               >
@@ -393,77 +349,40 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 7. Latest News & Race Reports */}
-      <section className="border-t border-[#262626] bg-[#121212] py-20 sm:py-28">
+      {/* 8. Latest News — Interactive Image Reveal List */}
+      <section className="border-t border-[#262626] bg-[#080808] py-20 sm:py-28">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <SectionHeading
-            index="06"
+            index="07"
             eyebrow="Editorial"
             title="News & Reports"
+            description="Hover or focus any dispatch on desktop to preview its featured photograph."
             actionHref="/news"
             actionLabel="All Articles"
           />
 
-          <ScrollReveal
-            stagger={0.08}
-            className="mt-12 grid gap-6 lg:grid-cols-3"
-          >
-            {latestArticles.map((article) => (
-              <Link
-                key={article.id}
-                href={`/news/${article.slug}`}
-                className="group flex flex-col border border-[#262626] bg-[#080808] transition-colors hover:border-[#E10600]"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden">
-                  <img
-                    src={getMediaUrl(article.cover_path)}
-                    alt={article.title}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.2em]">
-                    <span className="text-[#E10600]">
-                      {getArticleCategoryLabel(article.category)}
-                    </span>
-                    <span className="tabular-nums text-[#71717A]">
-                      {article.published_at ? formatEventDate(article.published_at) : "Draft"}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 font-display text-2xl font-extrabold uppercase leading-[1.05] text-[#F5F5F5] transition-colors group-hover:text-[#E10600]">
-                    {article.title}
-                  </h3>
-                  <p className="mt-3 line-clamp-3 flex-1 text-sm leading-relaxed text-[#A1A1AA]">
-                    {article.summary}
-                  </p>
-                  <div className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5F5F5]">
-                    Read Report
-                    <ArrowRight className="h-3.5 w-3.5 text-[#E10600]" aria-hidden="true" />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </ScrollReveal>
+          <NewsImageRevealList articles={latestArticles} />
         </div>
       </section>
 
-      {/* 8. B2B Sponsorship Banner */}
+      <RacingStripe />
+
+      {/* 9. B2B Sponsorship Banner */}
       <section className="relative overflow-hidden border-t border-[#262626] bg-[#080808] py-24 sm:py-32">
         <div className="absolute inset-0 z-0">
           <img
             src="/images/b2b-hospitality.jpg"
             alt="Luxury dark motorsport VIP paddock lounge overlooking floodlit race circuit"
-            className="h-full w-full object-cover opacity-35"
+            className="h-full w-full object-cover opacity-40"
             loading="lazy"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/85 to-[#080808]/60" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/82 to-[#080808]/55" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <ScrollReveal className="max-w-3xl">
             <div className="mb-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em]">
-              <span className="tabular-nums text-[#E10600]">07</span>
+              <span className="tabular-nums text-[#E10600]">08</span>
               <span className="h-px w-8 bg-[#E10600]" aria-hidden="true" />
               <span className="text-[#A1A1AA]">Commercial Partnerships</span>
             </div>
@@ -477,12 +396,10 @@ export default async function HomePage() {
               academy programmes. Built to convert executive visitors into qualified B2B leads.
             </p>
             <div className="mt-9 flex flex-wrap gap-4">
-              <LinkButton href="/b2b" size="lg">
-                Explore Partnerships
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </LinkButton>
+              <CornerButton href="/b2b">Explore Partnerships</CornerButton>
               <LinkButton href="/interaction" variant="outline" size="lg">
                 General Enquiry
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </LinkButton>
             </div>
           </ScrollReveal>

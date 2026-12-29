@@ -3,6 +3,8 @@ import { ArrowRight, Flag, GraduationCap, Target } from "lucide-react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { LinkButton } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/animations/scroll-reveal";
+import { StaggerText } from "@/components/animations/stagger-text";
+import { ImageReveal } from "@/components/animations/image-reveal";
 import { getAboutContent, getContactSettings } from "@/lib/data/repository";
 
 export const dynamic = "force-dynamic";
@@ -35,9 +37,12 @@ export default async function AboutPage() {
             <span className="h-px w-8 bg-[#E10600]" aria-hidden="true" />
             <span className="text-[#A1A1AA]">{contact.organization_name}</span>
           </div>
-          <h1 className="max-w-4xl font-display text-[clamp(3rem,8vw,6.2rem)] font-extrabold uppercase leading-[0.88] tracking-tight text-[#F5F5F5]">
-            {about.headline}
-          </h1>
+          <StaggerText
+            as="h1"
+            text={about.headline}
+            immediate
+            className="max-w-4xl font-display text-[clamp(3rem,8vw,6.2rem)] font-extrabold uppercase leading-[0.88] tracking-tight text-[#F5F5F5]"
+          />
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#D4D4D8] sm:text-lg">
             {about.intro}
           </p>
@@ -147,12 +152,14 @@ export default async function AboutPage() {
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <div className="grid gap-8 lg:grid-cols-2">
             <div className="overflow-hidden border border-[#262626] bg-[#080808]">
-              <img
-                src="/images/track-action-2.jpg"
-                alt="Formula cars racing closely at dusk"
-                className="aspect-[16/9] w-full object-cover"
-                loading="lazy"
-              />
+              <ImageReveal direction="left">
+                <img
+                  src="/images/track-action-2.jpg"
+                  alt="Formula cars racing closely at dusk"
+                  className="aspect-[16/9] w-full object-cover"
+                  loading="lazy"
+                />
+              </ImageReveal>
               <div className="p-8">
                 <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-[#E10600]">
                   <Flag className="h-4 w-4" aria-hidden="true" />
@@ -170,12 +177,14 @@ export default async function AboutPage() {
             </div>
 
             <div className="overflow-hidden border border-[#262626] bg-[#080808]">
-              <img
-                src="/images/training-session.jpg"
-                alt="Driver coaching session in pit lane at sunrise"
-                className="aspect-[16/9] w-full object-cover"
-                loading="lazy"
-              />
+              <ImageReveal direction="right">
+                <img
+                  src="/images/training-session.jpg"
+                  alt="Driver coaching session in pit lane at sunrise"
+                  className="aspect-[16/9] w-full object-cover"
+                  loading="lazy"
+                />
+              </ImageReveal>
               <div className="p-8">
                 <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-[#E10600]">
                   <GraduationCap className="h-4 w-4" aria-hidden="true" />

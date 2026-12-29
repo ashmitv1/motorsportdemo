@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { Award, Briefcase, Camera, Flag, GraduationCap, Megaphone } from "lucide-react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { EnquiryForm } from "@/components/forms/enquiry-form";
+import { PartnerLogoMarquee } from "@/components/b2b/partner-logo-marquee";
+import { ExpandableBentoGrid } from "@/components/b2b/expandable-bento-grid";
+import { StaggerText } from "@/components/animations/stagger-text";
 import { getContactSettings } from "@/lib/data/repository";
 
 export const dynamic = "force-dynamic";
@@ -12,39 +14,6 @@ export const metadata: Metadata = {
     "Partner across brand sponsorships, championship activations, corporate hospitality, media partnerships and training programmes.",
   alternates: { canonical: "/b2b" },
 };
-
-const partnershipTracks = [
-  {
-    icon: Award,
-    title: "Brand Sponsorship",
-    desc: "Primary chassis, suit and digital placement engineered for sustained visibility across the racing calendar.",
-  },
-  {
-    icon: Flag,
-    title: "Championship Partnerships",
-    desc: "Title and presenting associations aligned with open-wheel sprint weekends and endurance showcases.",
-  },
-  {
-    icon: Briefcase,
-    title: "Corporate Collaborations",
-    desc: "Executive paddock hospitality, track-day client hosting and engineering leadership briefings.",
-  },
-  {
-    icon: Megaphone,
-    title: "Motorsport Marketing",
-    desc: "Launch campaigns, experiential pop-ups and performance storytelling driven by authentic racing assets.",
-  },
-  {
-    icon: Camera,
-    title: "Media Partnerships",
-    desc: "Co-branded video series, behind-the-scenes race reports and accredited paddock access programmes.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Training Partnerships",
-    desc: "Sponsor junior scholarship seats, academy coaching blocks and technical talent development initiatives.",
-  },
-];
 
 export default async function B2BPage() {
   const contact = await getContactSettings();
@@ -57,9 +26,9 @@ export default async function B2BPage() {
           <img
             src="/images/b2b-hospitality.jpg"
             alt="Motorsport VIP paddock hospitality suite overlooking a floodlit circuit"
-            className="h-full w-full object-cover opacity-35"
+            className="h-full w-full object-cover opacity-40"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/85 to-[#080808]/55" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/85 to-[#080808]/50" />
         </div>
         <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <Breadcrumbs items={[{ label: "Partnerships" }]} />
@@ -67,9 +36,13 @@ export default async function B2BPage() {
             <span className="h-px w-8 bg-[#E10600]" aria-hidden="true" />
             <span className="text-[#E10600]">B2B & Sponsorships (Demo)</span>
           </div>
-          <h1 className="max-w-4xl font-display text-[clamp(3rem,8vw,6.25rem)] font-extrabold uppercase leading-[0.88] tracking-tight text-[#F5F5F5]">
-            Accelerate Your <span className="text-[#E10600]">Brand</span> With Motorsport
-          </h1>
+          <StaggerText
+            as="h1"
+            text="Accelerate Your Brand"
+            highlightLastWord
+            immediate
+            className="max-w-4xl font-display text-[clamp(3rem,8vw,6.25rem)] font-extrabold uppercase leading-[0.88] tracking-tight text-[#F5F5F5]"
+          />
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#D4D4D8] sm:text-lg">
             Connect corporate objectives with high-precision racing culture, hospitality access
             and year-round editorial reach. Submit a partnership brief directly to the private
@@ -78,7 +51,10 @@ export default async function B2BPage() {
         </div>
       </section>
 
-      {/* Partnership Categories */}
+      {/* Infinite Logo Marquee (Fictional Demo Partner Placeholders) */}
+      <PartnerLogoMarquee />
+
+      {/* Expandable Bento Grid — Partnership Categories */}
       <section className="border-b border-[#262626] bg-[#121212] py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#E10600]">
@@ -87,26 +63,11 @@ export default async function B2BPage() {
           <h2 className="mt-3 font-display text-4xl font-extrabold uppercase text-[#F5F5F5] sm:text-5xl">
             Commercial Opportunities
           </h2>
+          <p className="mt-2 text-xs uppercase tracking-[0.16em] text-[#71717A]">
+            Select a track below to expand package scope
+          </p>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {partnershipTracks.map((track) => {
-              const Icon = track.icon;
-              return (
-                <div
-                  key={track.title}
-                  className="border border-[#262626] bg-[#080808] p-8 transition-colors hover:border-[#E10600]"
-                >
-                  <div className="flex h-11 w-11 items-center justify-center border border-[#262626] bg-[#121212] text-[#E10600]">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-5 font-display text-2xl font-bold uppercase text-[#F5F5F5]">
-                    {track.title}
-                  </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA]">{track.desc}</p>
-                </div>
-              );
-            })}
-          </div>
+          <ExpandableBentoGrid />
         </div>
       </section>
 

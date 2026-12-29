@@ -1,9 +1,20 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { brandConfig } from "@/config/brand";
 import { PUBLIC_NAV_LINKS } from "@/config/site";
 import type { ContactSettings } from "@/types/database";
 
+gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * Animated motorsport footer inspired by Vengeance UI's Animated Footer (MIT).
+ * Uses GSAP scroll reveal, oversized brand wordmark and subtle pointer spotlight.
+ */
 export function Footer({
   contact,
   isDemo = true,
@@ -11,11 +22,59 @@ export function Footer({
   contact: ContactSettings;
   isDemo?: boolean;
 }) {
+  const footerRef = useRef<HTMLElement | null>(null);
+  const [spot, setSpot] = useState({ x: 50, y: 80 });
   const year = new Date().getFullYear();
 
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".footer-wordmark",
+        { y: 36, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.9,
+          ease: "expo.out",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 90%",
+            once: true,
+          },
+        }
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, []);
+
+  function handlePointerMove(e: React.MouseEvent<HTMLElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setSpot({ x, y });
+  }
+
   return (
-    <footer className="border-t border-[#262626] bg-[#080808]">
-      <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
+    <footer
+      ref={footerRef}
+      onMouseMove={handlePointerMove}
+      className="relative overflow-hidden border-t border-[#262626] bg-[#080808]"
+    >
+      {/* Subtle racing-red spotlight aura */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-30 transition-opacity duration-500"
+        style={{
+          background: `radial-gradient(600px circle at ${spot.x}% ${spot.y}%, rgba(225,6,0,0.12), transparent 65%)`,
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
         <div className="grid gap-12 lg:grid-cols-12">
           {/* Brand column */}
           <div className="lg:col-span-5">
@@ -51,9 +110,10 @@ export function Footer({
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
+                    className="group relative inline-block text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
                   >
                     {link.label}
+                    <span className="absolute right-0 -bottom-0.5 left-0 h-px origin-left scale-x-0 bg-[#E10600] transition-transform duration-200 group-hover:scale-x-100" />
                   </Link>
                 </li>
               ))}
@@ -82,42 +142,24 @@ export function Footer({
                   B2B Partnerships
                 </Link>
               </li>
-              {contact.socials.instagram ? (
-                <li>
-                  <a
-                    href={contact.socials.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
-                  >
-                    Instagram <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </li>
-              ) : null}
-              {contact.socials.youtube ? (
-                <li>
-                  <a
-                    href={contact.socials.youtube}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
-                  >
-                    YouTube <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </li>
-              ) : null}
-              {contact.socials.linkedin ? (
-                <li>
-                  <a
-                    href={contact.socials.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
-                  >
-                    LinkedIn <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </li>
-              ) : null}
+              {[
+                { label: "Instagram", href: contact.socials.instagram },
+                { label: "YouTube", href: contact.socials.youtube },
+                { label: "LinkedIn", href: contact.socials.linkedin },
+              ]
+                .filter((s) => Boolean(s.href))
+                .map((s) => (
+                  <li key={s.label}>
+                    <a
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-[#A1A1AA] transition-colors hover:text-[#F5F5F5]"
+                    >
+                      {s.label} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
             </ul>
           </div>
 
@@ -162,7 +204,17 @@ export function Footer({
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#262626] pt-8 text-xs text-[#71717A] sm:flex-row sm:items-center">
+        {/* Oversized animated editorial wordmark */}
+        <div
+          className="footer-wordmark mt-14 overflow-hidden border-t border-[#1C1C20] pt-8 select-none"
+          aria-hidden="true"
+        >
+          <p className="font-display text-[clamp(3.6rem,15vw,13rem)] font-extrabold uppercase leading-[0.82] tracking-[-0.03em] text-white/[0.045]">
+            {contact.organization_name}
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-[#262626] pt-6 text-xs text-[#71717A] sm:flex-row sm:items-center">
           <p>
             © {year} {contact.organization_name}. Provisional branding prepared by{" "}
             <span className="font-semibold text-[#A1A1AA]">{brandConfig.agencyCredit}</span>.

@@ -5,6 +5,7 @@ import { ArrowLeft, Award, Trophy } from "lucide-react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SafeMarkdown } from "@/components/ui/safe-markdown";
+import { AnimatedCounter } from "@/components/animations/animated-counter";
 import {
   getPublishedDriverBySlug,
   getPublishedMedia,
@@ -119,7 +120,7 @@ export default async function DriverDetailPage({
                       className="border border-[#262626] bg-[#080808] p-5"
                     >
                       <p className="font-display text-4xl font-extrabold tabular-nums text-[#F5F5F5]">
-                        {st.value}
+                        <AnimatedCounter value={Number(st.value)} />
                       </p>
                       <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#A1A1AA]">
                         {st.label}
