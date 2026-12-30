@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getAppMode } from "@/config/site";
 import { getAuthenticatedAdmin } from "@/lib/auth/require-admin";
-import { DEMO_UPLOADS_DIR } from "@/lib/data/demo-store";
+import { ensureDemoUploadsDir } from "@/lib/data/demo-store";
 import {
   generateSafeStorageFilename,
   validateImageUpload,
@@ -52,11 +52,18 @@ export async function POST(req: Request) {
     }
 
     if (getAppMode() === "demo") {
-      if (!fs.existsSync(DEMO_UPLOADS_DIR)) {
-        fs.mkdirSync(DEMO_UPLOADS_DIR, { recursive: true });
+      const uploadsDir = ensureDemoUploadsDir();
+      if (!uploadsDir) {
+        return NextResponse.json(
+          {
+            error:
+              "Writable demo storage is unavailable in this environment. Paste an image URL or connect Supabase Storage.",
+          },
+          { status: 503 }
+        );
       }
       const safeFilename = `${folder}-${crypto.randomUUID()}${validation.extension}`;
-      const targetPath = path.join(DEMO_UPLOADS_DIR, safeFilename);
+      const targetPath = path.join(uploadsDir, safeFilename);
       fs.writeFileSync(targetPath, Buffer.from(bytes));
       const demoPath = `demo:${safeFilename}`;
       return NextResponse.json(

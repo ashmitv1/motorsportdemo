@@ -97,9 +97,21 @@ export const EVENT_STATUSES = [
 ] as const;
 
 export function getSiteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.URL ||
+    process.env.DEPLOY_PRIME_URL ||
+    "http://localhost:3000";
+  return raw.replace(/\/$/, "");
 }
 
 export function getAppMode(): "demo" | "production" {
   return process.env.APP_MODE === "production" ? "production" : "demo";
+}
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
 }

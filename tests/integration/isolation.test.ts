@@ -41,4 +41,20 @@ describe("Repository publication isolation (demo mode)", () => {
     const media = await getPublishedMedia({ page: 1, pageSize: 50 });
     expect(media.items.every((m) => m.publication_status === "published")).toBe(true);
   });
+
+  it("handles simulated Netlify serverless runtime using temp/memory store safely", async () => {
+    const prev = process.env.NETLIFY;
+    process.env.NETLIFY = "true";
+    try {
+      const { readDemoStore, getActiveDemoStorageBackend } = await import(
+        "@/lib/data/demo-store"
+      );
+      const state = readDemoStore();
+      expect(state.drivers.length).toBeGreaterThanOrEqual(8);
+      expect(["tmp", "memory"]).toContain(getActiveDemoStorageBackend());
+    } finally {
+      if (prev === undefined) delete process.env.NETLIFY;
+      else process.env.NETLIFY = prev;
+    }
+  });
 });

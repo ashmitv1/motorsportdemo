@@ -13,9 +13,19 @@ function getSessionSecret(): string {
   if (process.env.DEMO_SESSION_SECRET && process.env.DEMO_SESSION_SECRET.length >= 16) {
     return process.env.DEMO_SESSION_SECRET;
   }
+  // Deterministic fallback ONLY for demo mode so cookies remain valid across
+  // serverless function instances (e.g. Netlify) even before DEMO_SESSION_SECRET is set.
   if (!globalForDemoAuth.__veloxDemoSessionSecret) {
-    // Ephemeral dev-only secret — never used in production mode
-    globalForDemoAuth.__veloxDemoSessionSecret = crypto.randomBytes(32).toString("hex");
+    const scope =
+      process.env.SITE_ID ||
+      process.env.URL ||
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      "local-demo";
+    const seed = `velox-demo-only:${scope}:${getDemoAdminCredentials().password}`;
+    globalForDemoAuth.__veloxDemoSessionSecret = crypto
+      .createHash("sha256")
+      .update(seed)
+      .digest("hex");
   }
   return globalForDemoAuth.__veloxDemoSessionSecret;
 }
@@ -114,7 +124,12 @@ export async function getDemoAdminSession(): Promise<DemoSessionPayload | null> 
 export async function setDemoSessionCookie(email: string): Promise<void> {
   const store = await cookies();
   const token = createDemoSessionToken(email);
-  const isHttps = (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.URL ||
+    process.env.DEPLOY_PRIME_URL ||
+    "";
+  const isHttps = siteUrl.startsWith("https://") || Boolean(process.env.NETLIFY);
   store.set(DEMO_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -126,7 +141,12 @@ export async function setDemoSessionCookie(email: string): Promise<void> {
 
 export async function clearDemoSessionCookie(): Promise<void> {
   const store = await cookies();
-  const isHttps = (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.URL ||
+    process.env.DEPLOY_PRIME_URL ||
+    "";
+  const isHttps = siteUrl.startsWith("https://") || Boolean(process.env.NETLIFY);
   store.set(DEMO_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",

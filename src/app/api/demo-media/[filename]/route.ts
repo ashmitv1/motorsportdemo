@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
 import { getAppMode } from "@/config/site";
-import { DEMO_UPLOADS_DIR } from "@/lib/data/demo-store";
+import { getDemoUploadsDir } from "@/lib/data/demo-store";
 
 const MIME_MAP: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -31,8 +31,9 @@ export async function GET(
     return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
   }
 
-  const fullPath = path.join(DEMO_UPLOADS_DIR, baseName);
-  if (!fullPath.startsWith(DEMO_UPLOADS_DIR) || !fs.existsSync(fullPath)) {
+  const uploadsDir = getDemoUploadsDir();
+  const fullPath = path.join(uploadsDir, baseName);
+  if (!fullPath.startsWith(uploadsDir) || !fs.existsSync(fullPath)) {
     return NextResponse.json({ error: "Asset not found" }, { status: 404 });
   }
 
