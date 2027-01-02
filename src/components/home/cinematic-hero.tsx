@@ -1,14 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
-import { Calendar, Pause, Play, Sparkles } from "lucide-react";
-import { Hero3DLayer } from "@/components/three/hero-3d-layer";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Calendar } from "lucide-react";
 import { StaggerText } from "@/components/animations/stagger-text";
 import { SpeedLines } from "@/components/animations/speed-lines";
 import { CornerButton } from "@/components/vengeance/corner-button";
 import { LinkButton } from "@/components/ui/button";
+import { RacingHUD } from "@/components/home/RacingHUD";
+import { HeroExperienceControls } from "@/components/home/HeroExperienceControls";
+import { useCarSimulation, type EngineState } from "@/hooks/useCarSimulation";
+import { useEngineAudio } from "@/hooks/useEngineAudio";
+import { useDeviceCapabilities } from "@/hooks/useDeviceCapabilities";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import type { CameraPresetId } from "@/config/racingExperience";
 import { motionConfig } from "@/config/motion";
+
+gsap.registerPlugin(ScrollTrigger);
+
+const FormulaCarExperience = dynamic(
+  () => import("@/components/three/FormulaCarExperience"),
+  {
+    ssr: false,
+    loading: () => null,
+  }
+);
 
 const REEL_FRAMES = [
   "/images/track-action-1.jpg",
@@ -24,25 +42,49 @@ export function CinematicHero({
   tagline: string;
 }) {
   const heroRef = useRef<HTMLElement | null>(null);
+  const simulation = useCarSimulation();
+  const audio = useEngineAudio();
+  const caps = useDeviceCapabilities();
+  const reducedMotion = useReducedMotion();
+
   const [heroMode, setHeroMode] = useState<"3d" | "reel">("3d");
   const [reelPlaying, setReelPlaying] = useState(true);
   const [reelIdx, setReelIdx] = useState(0);
+  const [inView, setInView] = useState(true);
+  const [mount3D, setMount3D] = useState(false);
 
+  // Mirror discrete UI control states (not continuous RPM!)
+  const [engineUiState, setEngineUiState] = useState<EngineState>("off");
+  const [isAccelerating, setIsAccelerating] = useState(false);
+  const [cameraPreset, setCameraPreset] = useState<CameraPresetId>("front-three-quarter");
+  const [exploreMode, setExploreMode] = useState(false);
+
+  // Defer 3D canvas slightly so hero headline & fallback paint instantly for LCP
+  useEffect(() => {
+    if (!caps.ready) return;
+    if (!caps.webglSupported || reducedMotion) {
+      setMount3D(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setMount3D(true), 120);
+    return () => window.clearTimeout(timer);
+  }, [caps.ready, caps.webglSupported, reducedMotion]);
+
+  // Entrance timeline
   useEffect(() => {
     const el = heroRef.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || reducedMotion) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         ".hero-stagger",
-        { y: 22, opacity: 0 },
+        { y: 20, opacity: 0 },
         {
           y: 0,
           opacity: 1,
           duration: motionConfig.duration.reveal,
-          delay: 0.16,
-          stagger: motionConfig.stagger.normal,
+          delay: 0.14,
+          stagger: motionConfig.stagger.tight,
           ease: motionConfig.ease.snappy,
           clearProps: "transform,opacity",
         }
@@ -50,185 +92,260 @@ export function CinematicHero({
     }, el);
 
     return () => ctx.revert();
-  }, []);
+  }, [reducedMotion]);
 
+  // Scroll-driven camera & wheel motion across the hero (never hijacks scroll)
   useEffect(() => {
-    if (heroMode !== "reel" || !reelPlaying) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = heroRef.current;
+    if (!el || reducedMotion) return;
 
+    const st = ScrollTrigger.create({
+      trigger: el,
+      start: "top top",
+      end: "bottom top",
+      scrub: true,
+      onUpdate: (self) => {
+        simulation.setScrollProgress(self.progress);
+      },
+    });
+
+    return () => st.kill();
+  }, [reducedMotion, simulation]);
+
+  // Pause rendering & fade audio when hero leaves viewport
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = Boolean(entry?.isIntersecting);
+        setInView(visible);
+        audio.setTemporarilyPaused(!visible);
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [audio]);
+
+  // Sync Cinema Reel frames
+  useEffect(() => {
+    if (heroMode !== "reel" || !reelPlaying || reducedMotion) return;
     const timer = window.setInterval(() => {
       setReelIdx((i) => (i + 1) % REEL_FRAMES.length);
     }, 3600);
     return () => window.clearInterval(timer);
-  }, [heroMode, reelPlaying]);
+  }, [heroMode, reelPlaying, reducedMotion]);
 
+  // Also step simulation gently when WebGL is disabled so audio/HUD still respond!
+  useEffect(() => {
+    if (mount3D && heroMode === "3d") return;
+    let last = performance.now();
+    let raf = 0;
+    const loop = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      const ev = simulation.step(dt);
+      const s = simulation.ref.current;
+      audio.updateFromSimulation(s.rpm, s.throttle, s.engineState !== "off");
+      if (ev.didShiftUp) audio.triggerShiftPop(1.0);
+      if (ev.didShiftDown) audio.triggerShiftPop(0.65);
+      if (ev.didLiftPop) audio.triggerShiftPop(0.8);
+      raf = window.requestAnimationFrame(loop);
+    };
+    raf = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(raf);
+  }, [mount3D, heroMode, simulation, audio]);
+
+  const handleStartStopEngine = useCallback(async () => {
+    if (simulation.ref.current.engineState === "off") {
+      simulation.startEngine();
+      setEngineUiState("active");
+      await audio.unlockAndStart();
+      audio.triggerShiftPop(0.75);
+    } else {
+      simulation.stopEngine();
+      setEngineUiState("off");
+      setIsAccelerating(false);
+      audio.stopAudio();
+    }
+  }, [simulation, audio]);
+
+  const handleToggleAccelerate = useCallback(async () => {
+    if (!isAccelerating) {
+      if (simulation.ref.current.engineState === "off") {
+        await audio.unlockAndStart();
+        setEngineUiState("active");
+      }
+      simulation.startAccelerate();
+      setIsAccelerating(true);
+    } else {
+      simulation.stopAccelerate();
+      setIsAccelerating(false);
+    }
+  }, [isAccelerating, simulation, audio]);
+
+  const handleRevChange = useCallback(
+    async (revving: boolean) => {
+      if (revving && simulation.ref.current.engineState === "off") {
+        await audio.unlockAndStart();
+        setEngineUiState("active");
+      }
+      simulation.setRevving(revving);
+    },
+    [simulation, audio]
+  );
+
+  const handleSelectCamera = useCallback(
+    (id: CameraPresetId) => {
+      simulation.setCameraPreset(id);
+      setCameraPreset(id);
+      setExploreMode(false);
+    },
+    [simulation]
+  );
+
+  const handleToggleExplore = useCallback(() => {
+    setExploreMode((prev) => {
+      const next = !prev;
+      simulation.setExploreMode(next);
+      return next;
+    });
+  }, [simulation]);
+
+  const show3DCanvas = heroMode === "3d" && mount3D;
   const bgImage =
     heroMode === "reel" ? REEL_FRAMES[reelIdx] || "/images/hero-car.jpg" : "/images/hero-car.jpg";
 
   return (
     <section
       ref={heroRef}
-      className="relative flex min-h-[100svh] items-end overflow-hidden bg-[#080808] pt-24 pb-14 sm:pb-20 lg:items-center"
+      className="relative flex min-h-[100svh] items-end overflow-hidden bg-[#080808] pt-24 pb-12 sm:pb-16 lg:items-center"
     >
-      {/* Primary Background: NEVER runs WebGL and Motion Reel simultaneously */}
+      {/* Static hero fallback (always paints first for LCP & WebGL failure fallback) */}
       <div className="absolute inset-0 z-0">
         <img
           key={bgImage}
           src={bgImage}
-          alt="Matte black prototype race car on wet dark asphalt under dramatic rim lighting"
-          className={`h-full w-full object-cover object-[70%_center] transition-all duration-[1800ms] ease-out ${
+          alt="Matte black Formula-style prototype race car on dark wet asphalt"
+          className={`h-full w-full object-cover object-[70%_center] transition-all duration-[1600ms] ease-out ${
             heroMode === "reel" && reelPlaying
-              ? "scale-105 opacity-70"
+              ? "scale-105 opacity-72"
+              : show3DCanvas
+              ? "opacity-0"
               : "scale-100 opacity-85"
           }`}
           fetchPriority="high"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/78 to-[#080808]/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-transparent to-[#080808]/60" />
       </div>
 
-      {/* Subtle architectural telemetry lines + CSS speed streaks */}
-      <div
-        className="bg-telemetry-grid pointer-events-none absolute inset-0 z-[1] opacity-30"
-        aria-hidden="true"
-      />
-      <SpeedLines className="z-[1] opacity-70" />
-
-      {/* 3D R3F layer active ONLY in "3d" mode */}
-      {heroMode === "3d" ? <Hero3DLayer /> : null}
-
-      {/* Foreground editorial copy */}
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
-        <div className="max-w-3xl">
-          <div className="hero-stagger mb-5 inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.26em] text-[#F5F5F5]">
-            <span className="h-[2px] w-10 bg-[#E10600]" aria-hidden="true" />
-            <span>{organizationName} · 2027 Season Platform</span>
-          </div>
-
-          <StaggerText
-            as="h1"
-            text="Built For The Limit"
-            highlightLastWord
-            immediate
-            className="font-display text-[clamp(3.6rem,11vw,8.5rem)] font-extrabold uppercase leading-[0.86] tracking-[-0.02em] text-[#F5F5F5]"
+      {/* Interactive 3D Formula Racing Car Canvas */}
+      {show3DCanvas ? (
+        <div className="absolute inset-0 z-[1]">
+          <FormulaCarExperience
+            simulation={simulation}
+            audio={audio}
+            active={inView}
+            maxDpr={caps.maxDpr}
+            isLowEnd={caps.isLowEnd}
+            exploreMode={exploreMode}
           />
+        </div>
+      ) : null}
 
-          <p className="hero-stagger mt-6 max-w-xl text-base leading-relaxed text-[#D4D4D8] sm:text-lg">
-            {tagline} Championship open-wheel racing, GT3 twilight endurance, driver academy
-            programmes and commercial motorsport partnerships.
-          </p>
+      {/* Editorial dark readability gradient on left (never blocks Explore Car dragging!) */}
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#080808]/95 via-[#080808]/68 to-transparent lg:via-[#080808]/45" />
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#080808] via-transparent to-[#080808]/65" />
+      <SpeedLines className="z-[2] opacity-40" />
 
-          <div className="hero-stagger mt-9 flex flex-wrap items-center gap-4">
-            <CornerButton href="/calendar">
-              <span className="inline-flex items-center gap-2">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                2027 Calendar
-              </span>
-            </CornerButton>
-            <LinkButton href="/drivers" variant="outline" size="lg">
-              Meet the Drivers
-            </LinkButton>
-          </div>
-
-          {/* F1-inspired user-controlled visual mode switcher (no autoplay audio, single active engine) */}
-          <div className="hero-stagger mt-9 flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Hero visual mode"
-              className="inline-flex border border-[#262626] bg-[#080808]/85 p-1 backdrop-blur-sm"
-            >
-              <button
-                type="button"
-                onClick={() => setHeroMode("3d")}
-                aria-pressed={heroMode === "3d"}
-                className={`inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition-colors ${
-                  heroMode === "3d"
-                    ? "bg-[#E10600] text-white"
-                    : "text-[#A1A1AA] hover:text-[#F5F5F5]"
-                }`}
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                3D Telemetry
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setHeroMode("reel");
-                  setReelPlaying(true);
-                }}
-                aria-pressed={heroMode === "reel"}
-                className={`inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition-colors ${
-                  heroMode === "reel"
-                    ? "bg-[#E10600] text-white"
-                    : "text-[#A1A1AA] hover:text-[#F5F5F5]"
-                }`}
-              >
-                <Play className="h-3 w-3" aria-hidden="true" />
-                Cinema Reel
-              </button>
+      {/* Foreground Copy & Interactive Racing Controls */}
+      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <div className="grid items-end gap-8 lg:grid-cols-12">
+          <div className="pointer-events-auto lg:col-span-8">
+            <div className="hero-stagger mb-4 inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.26em] text-[#F5F5F5]">
+              <span className="h-[2px] w-10 bg-[#E10600]" aria-hidden="true" />
+              <span>{organizationName} · Interactive 3D Experience</span>
             </div>
 
-            {heroMode === "reel" ? (
-              <button
-                type="button"
-                onClick={() => setReelPlaying((p) => !p)}
-                aria-label={reelPlaying ? "Pause cinema reel" : "Play cinema reel"}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-[#262626] bg-[#080808]/85 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#F5F5F5] hover:border-[#E10600]"
-              >
-                {reelPlaying ? (
-                  <>
-                    <Pause className="h-3 w-3 text-[#E10600]" aria-hidden="true" />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3 w-3 text-[#E10600]" aria-hidden="true" />
-                    Play
-                  </>
-                )}
-              </button>
+            <StaggerText
+              as="h1"
+              text="Built For The Limit"
+              highlightLastWord
+              immediate
+              className="font-display text-[clamp(3.3rem,10vw,7.6rem)] font-extrabold uppercase leading-[0.86] tracking-[-0.02em] text-[#F5F5F5]"
+            />
+
+            <p className="hero-stagger mt-5 max-w-lg text-sm leading-relaxed text-[#D4D4D8] sm:text-base">
+              {tagline} Start the engine, rev to redline, or explore camera angles around our
+              interactive Formula racing platform.
+            </p>
+
+            {/* Primary CTAs */}
+            <div className="hero-stagger mt-7 flex flex-wrap items-center gap-3.5">
+              <CornerButton href="/calendar">
+                <span className="inline-flex items-center gap-2">
+                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                  2027 Calendar
+                </span>
+              </CornerButton>
+              <LinkButton href="/drivers" variant="outline" size="lg">
+                Meet the Drivers
+              </LinkButton>
+            </div>
+
+            {/* Interactive Engine, Audio & Camera Controls */}
+            <div className="hero-stagger mt-7">
+              <HeroExperienceControls
+                engineState={engineUiState}
+                isAccelerating={isAccelerating}
+                cameraPreset={cameraPreset}
+                exploreMode={exploreMode}
+                heroMode={heroMode}
+                reelPlaying={reelPlaying}
+                audioMuted={audio.muted}
+                audioVolume={audio.volume}
+                onStartStopEngine={handleStartStopEngine}
+                onToggleAccelerate={handleToggleAccelerate}
+                onRevChange={handleRevChange}
+                onSelectCamera={handleSelectCamera}
+                onToggleExplore={handleToggleExplore}
+                onSelectHeroMode={(mode) => {
+                  setHeroMode(mode);
+                  if (mode === "reel") {
+                    setExploreMode(false);
+                    simulation.setExploreMode(false);
+                    setReelPlaying(true);
+                  }
+                }}
+                onToggleReelPlay={() => setReelPlaying((p) => !p)}
+                onToggleMute={() => void audio.toggleMute()}
+                onVolumeChange={audio.setVolume}
+              />
+            </div>
+
+            {exploreMode ? (
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FF8A86]">
+                Drag on the 3D scene to orbit · Scroll wheel to zoom · Click Exit Explore to return
+              </p>
             ) : null}
           </div>
 
-          {/* Quick telemetry bar */}
-          <div className="hero-stagger mt-10 grid max-w-xl grid-cols-3 gap-6 border-t border-[#262626]/90 pt-6">
-            <div>
-              <p className="font-display text-3xl font-extrabold tabular-nums text-[#F5F5F5] sm:text-4xl">
-                04
-              </p>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#A1A1AA]">
-                Racing Classes
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl font-extrabold tabular-nums text-[#F5F5F5] sm:text-4xl">
-                IST
-              </p>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#A1A1AA]">
-                Asia/Kolkata Sync
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl font-extrabold tabular-nums text-[#E10600] sm:text-4xl">
-                CMS
-              </p>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#A1A1AA]">
-                Live Managed
-              </p>
-            </div>
+          {/* Minimal Simulated Telemetry HUD */}
+          <div className="hero-stagger pointer-events-auto lg:col-span-4 lg:flex lg:justify-end">
+            <RacingHUD simRef={simulation.ref} audioMuted={audio.muted} />
           </div>
         </div>
       </div>
 
       {/* Bottom scroll line indicator */}
       <div
-        className="pointer-events-none absolute right-8 bottom-8 z-10 hidden flex-col items-center gap-3 md:flex"
+        className="pointer-events-none absolute right-6 bottom-8 z-10 hidden flex-col items-center gap-3 md:flex"
         aria-hidden="true"
       >
         <span className="[writing-mode:vertical-rl] text-[10px] font-bold uppercase tracking-[0.26em] text-[#A1A1AA]">
           Scroll
         </span>
-        <span className="h-14 w-px bg-gradient-to-b from-[#E10600] to-transparent" />
+        <span className="h-12 w-px bg-gradient-to-b from-[#E10600] to-transparent" />
       </div>
     </section>
   );

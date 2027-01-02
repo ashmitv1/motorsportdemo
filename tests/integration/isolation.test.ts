@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   getPublishedArticleBySlug,
   getPublishedArticles,
@@ -8,8 +8,15 @@ import {
   getPublishedMedia,
   getPublishedResults,
 } from "@/lib/data/repository";
+import { resetDemoStore } from "@/lib/data/demo-store";
 
 describe("Repository publication isolation (demo mode)", () => {
+  beforeAll(() => {
+    // Isolate test runs in serverless tmp mode without overwriting user's local .demo-data
+    process.env.NETLIFY = "true";
+    resetDemoStore();
+  });
+
   it("hides draft drivers from public listings and slug lookups", async () => {
     const list = await getPublishedDrivers({ page: 1, pageSize: 50 });
     expect(list.items.every((d) => d.publication_status === "published")).toBe(true);
